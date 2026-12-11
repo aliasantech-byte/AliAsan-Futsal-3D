@@ -1,0 +1,9 @@
+{
+  "appId": "ir.aliasan.futsal3d",
+  "appName": "AliAsan Futsal 3D",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#101d35"
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#101d35" />
+  <title>علی آسان | فوتسال سه‌بعدی</title>
+</head>
+<body>
+  <div id="game-root">
+    <div class="topbar">
+      <div class="brand">ALI ASAN <span>FUTSAL 3D</span></div>
+      <div class="score"><small>گل‌ها</small><strong id="score">۰ - ۰</strong></div>
+      <button id="pause" class="icon-btn" aria-label="توقف">Ⅱ</button>
+    </div>
+    <div id="message" class="message">برای شروع، دکمه شروع بازی را بزن</div>
+    <div class="bottom-ui">
+      <div class="joystick-wrap"><div id="joystick-base"><div id="joystick-knob"></div></div><small>حرکت</small></div>
+      <div class="actions">
+        <button id="pass" class="action pass">پاس</button>
+        <button id="shoot" class="action shoot">شوت</button>
+      </div>
+    </div>
+    <div id="start-screen" class="overlay">
+      <div class="panel">
+        <div class="ball-icon">⚽</div>
+        <h1>فوتسال سه‌بعدی</h1>
+        <p>نسخه آزمایشی اول | علی آسان</p>
+        <div class="howto">با جوی‌استیک حرکت کن، به توپ نزدیک شو و شوت بزن.</div>
+        <button id="start" class="start-btn">شروع بازی</button>
+      </div>
+    </div>
+    <div id="pause-screen" class="overlay hidden">
+      <div class="panel">
+        <h2>بازی متوقف شد</h2>
+        <button id="resume" class="start-btn">ادامه بازی</button>
+        <button id="restart" class="secondary-btn">شروع مجدد</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
