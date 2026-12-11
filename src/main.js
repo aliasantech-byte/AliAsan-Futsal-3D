@@ -64,7 +64,7 @@ const opponent=makePlayer(0xf0a52e,2.8,-1.2);
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,20,16),mat(0xffffff,.45));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
 const ballMark=new THREE.Mesh(new THREE.CircleGeometry(.23,24),mat(0x111827));ballMark.rotation.x=-Math.PI/2;ballMark.position.y=.015;ball.add(ballMark);
 
-let score=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0;
+let score=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
 function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(0)}`;}
@@ -108,8 +108,32 @@ function animate(){
      ball.position.x=THREE.MathUtils.lerp(ball.position.x,player.position.x+dx/(dist||1)*.65,.08);
      ball.position.z=THREE.MathUtils.lerp(ball.position.z,player.position.z+dz/(dist||1)*.65,.08);
    }
-   // Simple keeper AI follows the ball's horizontal position
+   // Keeper tracks the ball across the goal.
    keeper.position.x=THREE.MathUtils.clamp(keeper.position.x+(ball.position.x-keeper.position.x)*.035,-1.7,1.7);
+
+   // Test opponent AI: closes down the ball, turns toward it, and clears it
+   // back toward the player's half when close enough.
+   const odx=ball.position.x-opponent.position.x;
+   const odz=ball.position.z-opponent.position.z;
+   const odist=Math.hypot(odx,odz);
+   const targetZ=ball.position.z < 2.8 ? ball.position.z : -1.2;
+   const tx=ball.position.x-opponent.position.x;
+   const tz=targetZ-opponent.position.z;
+   const tlen=Math.hypot(tx,tz)||1;
+   if(odist>.72){
+     const speed=ball.position.z < 1.5 ? .072 : .045;
+     opponent.position.x=THREE.MathUtils.clamp(opponent.position.x+tx/tlen*speed,-9.2,9.2);
+     opponent.position.z=THREE.MathUtils.clamp(opponent.position.z+tz/tlen*speed,-4.9,5.7);
+     opponent.rotation.y=Math.atan2(tx,tz);
+   }
+   if(opponentShotCooldown>0) opponentShotCooldown-=dt;
+   if(odist<.9 && opponentShotCooldown<=0){
+     ballVx=THREE.MathUtils.clamp(odx*.10,-.16,.16);
+     ballVz=.19;
+     ball.position.y=.3;
+     opponentShotCooldown=1.1;
+     say('حریف به توپ رسید؛ توپ را پس بگیر!');
+   }
    ball.position.x+=ballVx;ball.position.z+=ballVz;
    ballVx*=.985;ballVz*=.988;
    if(Math.abs(ball.position.x)>10){ball.position.x=Math.sign(ball.position.x)*10;ballVx*=-.45;}
