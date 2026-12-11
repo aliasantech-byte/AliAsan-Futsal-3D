@@ -41,6 +41,24 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Force landscape orientation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          content, count = re.subn(
+              r'<activity\\b([^>]*)>',
+              lambda m: '<activity' + re.sub(r'\\s+android:screenOrientation="[^"]*"', '', m.group(1)) + ' android:screenOrientation="landscape">',
+              content,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("Could not locate the main Android activity")
+          manifest.write_text(content)
+          PY
+
       - name: Sync Capacitor
         run: npx cap sync android
 
