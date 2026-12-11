@@ -4,31 +4,35 @@ import './style.css';
 const root = document.querySelector('#game-root');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc6df);
-scene.fog = new THREE.Fog(0x9bc6df, 24, 55);
+scene.fog = new THREE.Fog(0x9bc6df, 55, 105);
 
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(0, 20, 25);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 140);
+camera.position.set(0, 15.2, 17.2);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 root.prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xe8f7ff, 0x426044, 2.0));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(-5, 14, 8); sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-16; sun.shadow.camera.right=16; sun.shadow.camera.top=18; sun.shadow.camera.bottom=-18; sun.shadow.bias=-0.00025; scene.add(sun);
 
 const mat = (color, roughness=0.8) => new THREE.MeshStandardMaterial({color, roughness});
 const green1=mat(0x248b55), green2=mat(0x2d9a5d), white=mat(0xffffff), navy=mat(0x17365d), yellow=mat(0xffc928), skin=mat(0xf0b58a), black=mat(0x14202b), red=mat(0xe34c48);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(22,14), green1); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
-for(let i=0;i<7;i++){
-  const stripe=new THREE.Mesh(new THREE.PlaneGeometry(22,2),i%2?green1:green2);
-  stripe.rotation.x=-Math.PI/2; stripe.position.set(0,0.006,-6+i*2); scene.add(stripe);
-}
+const turfCanvas=document.createElement('canvas');turfCanvas.width=1024;turfCanvas.height=1024;const turfCtx=turfCanvas.getContext('2d');
+for(let y=0;y<1024;y++){turfCtx.fillStyle=Math.floor(y/128)%2?'#267d49':'#2d9254';turfCtx.fillRect(0,y,1024,1);}
+for(let i=0;i<30000;i++){turfCtx.fillStyle=Math.random()>.5?'rgba(220,255,220,.06)':'rgba(0,25,8,.08)';turfCtx.fillRect(Math.random()*1024,Math.random()*1024,1+Math.random()*2,1);}
+const turfTexture=new THREE.CanvasTexture(turfCanvas);turfTexture.colorSpace=THREE.SRGBColorSpace;turfTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const turfMat=new THREE.MeshStandardMaterial({map:turfTexture,roughness:.96});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,14),turfMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 function line(points, material=white, radius=0.035){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(24,points.length*8),radius,6,false),material); mesh.position.y=.025; scene.add(mesh); return mesh;
@@ -37,13 +41,16 @@ line([[-10.5,0,-6.5],[10.5,0,-6.5],[10.5,0,6.5],[-10.5,0,6.5],[-10.5,0,-6.5]]);
 line([[0,0,-6.5],[0,0,6.5]]);
 const circle=[]; for(let i=0;i<=64;i++){const a=i/64*Math.PI*2;circle.push([1.7*Math.cos(a),0,1.7*Math.sin(a)]);} line(circle);
 function box(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+function cylinder(rt,rb,h,material,x,y,z,segments=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
 // Goals at both ends of the rectangular futsal court.
+const netMat=new THREE.MeshStandardMaterial({color:0xeaf1f7,roughness:.8,transparent:true,opacity:.48});
 for(const z of [-6.75,6.75]){
-  for(const x of [-2.1,2.1]) box(.13,2.1,.13,white,x,1.05,z);
-  box(4.2,.13,.13,white,0,2.1,z);
-  const netZ=z<0?-6.55:6.55;
-  for(let i=0;i<7;i++) box(.025,1.9,.025,white,-1.8+i*.6,.95,netZ);
-  for(let i=0;i<4;i++) box(4,.025,.025,white,0,.25+i*.45,netZ);
+ for(const x of [-2.1,2.1])cylinder(.075,.075,2.1,mat(0xf4f6f8,.28),x,1.05,z,16);
+ box(4.2,.11,.11,mat(0xf4f6f8,.25),0,2.1,z);
+ const back=z<0?-7.25:7.25;
+ for(let i=0;i<=12;i++){const x=-2+i*(4/12);box(.018,1.9,.018,netMat,x,.95,back);}
+ for(let i=0;i<=6;i++){const y=.12+i*.29;box(4,.018,.018,netMat,0,y,back);}
+ for(const side of [-1,1])for(let i=0;i<=6;i++){const y=.12+i*.29;box(.018,1.9,.5,netMat,side*2,.95,z+Math.sign(z)*.25);}
 }
 line([[-4.5,0,-6.5],[-4.5,0,-4.4],[-3.4,0,-3.3],[3.4,0,-3.3],[4.5,0,-4.4],[4.5,0,-6.5]]);
 // Audience walls and arena trim
@@ -51,22 +58,36 @@ box(22,1,.25,mat(0x30445d),0,.5,-7.2);
 box(22,1,.25,mat(0x30445d),0,.5,7.2);
 for(let x=-9;x<=9;x+=1.5){box(.7,.5,.5,mat(x%3?0x36516b:0xf0b83d),x,.35,-7.55);box(.7,.5,.5,mat(0x36516b),x,.35,7.55);}
 
-function makePlayer(color, x, z, isKeeper=false){
-  const g=new THREE.Group();
-  const shirt=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.72,12),mat(color));
-  shirt.position.y=1.05; shirt.castShadow=true; g.add(shirt);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),skin); head.position.y=1.62; head.castShadow=true; g.add(head);
-  const shorts=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.3,10),navy); shorts.position.y=.55; g.add(shorts);
-  for(const dx of [-.17,.17]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.48,8),black);leg.position.set(dx,.24,0);g.add(leg);}
-  const badge=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),yellow);badge.position.set(0,1.1,-.34);g.add(badge);
-  g.position.set(x,0,z); scene.add(g); return g;
+function makePlayer(color,x,z,isKeeper=false){
+ const g=new THREE.Group(),jersey=new THREE.MeshStandardMaterial({color,roughness:.62});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.48,6,14),jersey);torso.position.y=1.12;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.235,20,16),skin);head.scale.set(.92,1.12,.95);head.position.y=1.72;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.24,16,10,0,Math.PI*2,0,Math.PI*.48),black);hair.position.set(0,1.82,0);g.add(hair);
+ const shorts=new THREE.Mesh(new THREE.BoxGeometry(.58,.32,.38),mat(isKeeper?0x202b3c:0x172b46));shorts.position.y=.69;g.add(shorts);
+ const legs=[],arms=[];
+ for(const side of [-1,1]){
+  const hip=new THREE.Group();hip.position.set(side*.17,.58,0);g.add(hip);
+  const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.29,4,8),skin);thigh.position.y=-.18;hip.add(thigh);
+  const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.27,4,8),mat(0x253247));shin.position.y=-.47;hip.add(shin);
+  const sock=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.23,10),white);sock.position.y=-.37;hip.add(sock);
+  const boot=new THREE.Mesh(new THREE.BoxGeometry(.18,.12,.32),black);boot.position.set(0,-.59,.09);boot.castShadow=true;hip.add(boot);legs.push(hip);
+  const arm=new THREE.Group();arm.position.set(side*.34,1.32,0);g.add(arm);
+  const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.22,4,8),jersey);sleeve.rotation.z=side*-.22;sleeve.position.y=-.1;arm.add(sleeve);
+  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.23,4,8),skin);forearm.position.y=-.36;arm.add(forearm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),skin);hand.position.y=-.52;arm.add(hand);arms.push(arm);
+ }
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.14,.028,8,18),white);collar.rotation.x=Math.PI/2;collar.position.y=1.39;g.add(collar);
+ const number=new THREE.Mesh(new THREE.CircleGeometry(.105,20),white);number.position.set(0,1.16,.335);g.add(number);
+ g.userData={legs,arms,isKeeper};g.position.set(x,0,z);scene.add(g);return g;
 }
 const player=makePlayer(0x287bd0,0,4.2);
 const farKeeper=makePlayer(0xe84c4c,0,-5.75,true);
 const nearKeeper=makePlayer(0x25c878,0,5.75,true);
 const opponent=makePlayer(0xf0a52e,2.8,-1.2);
-const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,20,16),mat(0xffffff,.45));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
-const ballMark=new THREE.Mesh(new THREE.CircleGeometry(.23,24),mat(0x111827));ballMark.rotation.x=-Math.PI/2;ballMark.position.y=.015;ball.add(ballMark);
+const ballCanvas=document.createElement('canvas');ballCanvas.width=512;ballCanvas.height=256;const bctx=ballCanvas.getContext('2d');bctx.fillStyle='#f5f2e8';bctx.fillRect(0,0,512,256);
+for(let i=0;i<14;i++){const x=(i%7)*82-12,y=Math.floor(i/7)*128+12;bctx.fillStyle='#182536';bctx.beginPath();bctx.moveTo(x+24,y);bctx.lineTo(x+52,y+10);bctx.lineTo(x+46,y+42);bctx.lineTo(x+15,y+42);bctx.lineTo(x+7,y+12);bctx.closePath();bctx.fill();bctx.strokeStyle='#bbc2c8';bctx.lineWidth=3;bctx.stroke();}
+const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBColorSpace;
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
 
 let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
@@ -160,7 +181,14 @@ function animate(){
    if(shotCooldown>0)shotCooldown-=dt;
  }
  ball.rotation.x+=ballVz*.08;ball.rotation.z-=ballVx*.08;
- camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.18,.03);
+ const t=performance.now()*.012;
+ for(const actor of [player,opponent,farKeeper,nearKeeper]){
+  const moving=actor===player?Math.hypot(joy.x,joy.y)>.08:(actor===opponent?Math.hypot(ball.position.x-opponent.position.x,ball.position.z-opponent.position.z)>.9:false);
+  const swing=moving?Math.sin(t+(actor===opponent?1:0))*.48:0;
+  actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
+  actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
+ }
+ camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.08,.025);
  camera.lookAt(0,0,0);
  renderer.render(scene,camera);
 }
