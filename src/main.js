@@ -6,9 +6,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc6df);
 scene.fog = new THREE.Fog(0x9bc6df, 55, 105);
 
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 140);
-camera.position.set(0, 15.2, 17.2);
-camera.lookAt(0, 0, 0);
+// Broadcast-style sideline camera: the court is viewed across its width,
+// with the near goalkeeper clearly visible in the foreground.
+const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 160);
+camera.position.set(17.5, 12.4, 10.5);
+camera.lookAt(0, 0.15, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -71,7 +73,46 @@ for(const x of [-10.4,10.4]){
   const lamp=new THREE.PointLight(0xe8f5ff,42,18,2);lamp.position.set(x*.96,5,-5.4);scene.add(lamp);
   const lamp2=new THREE.PointLight(0xe8f5ff,42,18,2);lamp2.position.set(x*.96,5,5.4);scene.add(lamp2);
 }
-const arenaGlow=new THREE.PointLight(0x8ccaff,18,24,2);arenaGlow.position.set(0,7,0);scene.add(arenaGlow);
+const arenaGlow=new THREE.PointLight(0x8ccaff,22,28,2);arenaGlow.position.set(0,7,0);scene.add(arenaGlow);
+
+// Individual low-poly spectators: seated bodies, heads, hair, arms and legs.
+// Shared geometry/materials keep the crowd detailed without excessive draw cost.
+const crowdSkin=[0xc98762,0xe0a47e,0x9d674e,0xf0c29b].map(c=>mat(c,.9));
+const crowdShirts=[0xd94d4d,0x287bc0,0xf0b83d,0x25a66a,0xe8eaf0,0x7546a8,0x252e3d].map(c=>mat(c,.82));
+const crowdHair=[mat(0x211b1a),mat(0x49352a),mat(0x77706a),mat(0x17191d)];
+const crowdBodyGeo=new THREE.CapsuleGeometry(.17,.27,3,7);
+const crowdHeadGeo=new THREE.SphereGeometry(.125,10,8);
+const crowdArmGeo=new THREE.CapsuleGeometry(.045,.22,3,6);
+const crowdLegGeo=new THREE.CapsuleGeometry(.055,.25,3,6);
+const crowdGroups=[];
+for(const end of [-1,1]){
+  for(let row=0;row<2;row++){
+    for(let i=0;i<27;i++){
+      const x=-9.3+i*.715+(row%2)*.16;
+      const z=end* (7.91+row*.17);
+      const g=new THREE.Group();
+      const skinMat=crowdSkin[(i*3+row*2+(end>0?1:0))%crowdSkin.length];
+      const shirt=crowdShirts[(i*5+row*3+(end>0?2:0))%crowdShirts.length];
+      const hairMat=crowdHair[(i+row)%crowdHair.length];
+      const torso=new THREE.Mesh(crowdBodyGeo,shirt);torso.position.y=1.48;g.add(torso);
+      const head=new THREE.Mesh(crowdHeadGeo,skinMat);head.position.set(0,1.83,.015);g.add(head);
+      const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.13,9,6,0,Math.PI*2,0,Math.PI*.55),hairMat);hairCap.position.set(0,1.89,.015);g.add(hairCap);
+      const legs=[];
+      for(const side of [-1,1]){
+        const leg=new THREE.Mesh(crowdLegGeo,mat(0x263448));leg.position.set(side*.09,1.19,.13);leg.rotation.x=-.75;g.add(leg);legs.push(leg);
+        const arm=new THREE.Group();arm.position.set(side*.17,1.58,0);
+        const upper=new THREE.Mesh(crowdArmGeo,shirt);upper.position.y=-.08;arm.add(upper);
+        const hand=new THREE.Mesh(new THREE.SphereGeometry(.052,8,6),skinMat);hand.position.set(0,-.22,.015);arm.add(hand);
+        arm.rotation.z=side*(i%5===0?-.85:.2);arm.rotation.x=i%5===0?-.45:.12;g.add(arm);
+        if(i%5===0)crowdGroups.push({arm,phase:i*.7+row});
+      }
+      g.position.set(x,0,z);
+      g.rotation.y=end===-1?0:Math.PI;
+      g.scale.setScalar(row===0?.92:1);
+      scene.add(g);
+    }
+  }
+}
 
 function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
  const g=new THREE.Group(),jersey=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.02});
@@ -218,8 +259,11 @@ function animate(){
   actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
  }
- camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.08,.025);
- camera.lookAt(0,0,0);
+ // Gentle sideline camera tracking; keep the near-side goalkeeper in frame.
+ camera.position.x=THREE.MathUtils.lerp(camera.position.x,17.5+player.position.x*.035,.018);
+ camera.position.z=THREE.MathUtils.lerp(camera.position.z,10.5+player.position.z*.025,.018);
+ camera.lookAt(0,.15,0);
+ for(const fan of crowdGroups)fan.arm.rotation.z=Math.sin(t*.65+fan.phase)*.34-(fan.phase%2?-.3:.3);
  renderer.render(scene,camera);
 }
 animate();
