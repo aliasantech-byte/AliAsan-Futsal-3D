@@ -7,7 +7,7 @@ scene.background = new THREE.Color(0x9bc6df);
 scene.fog = new THREE.Fog(0x9bc6df, 24, 55);
 
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(0, 15, 20);
+camera.position.set(0, 20, 25);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -37,11 +37,14 @@ line([[-10.5,0,-6.5],[10.5,0,-6.5],[10.5,0,6.5],[-10.5,0,6.5],[-10.5,0,-6.5]]);
 line([[0,0,-6.5],[0,0,6.5]]);
 const circle=[]; for(let i=0;i<=64;i++){const a=i/64*Math.PI*2;circle.push([1.7*Math.cos(a),0,1.7*Math.sin(a)]);} line(circle);
 function box(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
-// Goal at far end
-for(const x of [-2.1,2.1]) box(.13,2.1,.13,white,x,1.05,-6.75);
-box(4.2,.13,.13,white,0,2.1,-6.75);
-for(let i=0;i<7;i++) box(.025,1.9,.025,white,-1.8+i*.6,.95,-6.55);
-for(let i=0;i<4;i++) box(4,.025,.025,white,0,.25+i*.45,-6.55);
+// Goals at both ends of the rectangular futsal court.
+for(const z of [-6.75,6.75]){
+  for(const x of [-2.1,2.1]) box(.13,2.1,.13,white,x,1.05,z);
+  box(4.2,.13,.13,white,0,2.1,z);
+  const netZ=z<0?-6.55:6.55;
+  for(let i=0;i<7;i++) box(.025,1.9,.025,white,-1.8+i*.6,.95,netZ);
+  for(let i=0;i<4;i++) box(4,.025,.025,white,0,.25+i*.45,netZ);
+}
 line([[-4.5,0,-6.5],[-4.5,0,-4.4],[-3.4,0,-3.3],[3.4,0,-3.3],[4.5,0,-4.4],[4.5,0,-6.5]]);
 // Audience walls and arena trim
 box(22,1,.25,mat(0x30445d),0,.5,-7.2);
@@ -59,17 +62,18 @@ function makePlayer(color, x, z, isKeeper=false){
   g.position.set(x,0,z); scene.add(g); return g;
 }
 const player=makePlayer(0x287bd0,0,4.2);
-const keeper=makePlayer(0xe84c4c,0,-5.75,true);
+const farKeeper=makePlayer(0xe84c4c,0,-5.75,true);
+const nearKeeper=makePlayer(0x25c878,0,5.75,true);
 const opponent=makePlayer(0xf0a52e,2.8,-1.2);
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,20,16),mat(0xffffff,.45));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
 const ballMark=new THREE.Mesh(new THREE.CircleGeometry(.23,24),mat(0x111827));ballMark.rotation.x=-Math.PI/2;ballMark.position.y=.015;ball.add(ballMark);
 
-let score=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0;
+let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
-function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(0)}`;}
+function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(opponentScore)}`;}
 function say(t){message.textContent=t;}
-function resetBall(){ball.position.set(player.position.x*.3,.24,2.5);ballVx=0;ballVz=0;player.position.set(0,0,4.2);keeper.position.x=0;}
+function resetBall(){ball.position.set(0,.24,2.6);ballVx=0;ballVz=0;player.position.set(0,0,4.2);opponent.position.set(2.8,0,-1.2);farKeeper.position.x=0;nearKeeper.position.x=0;}
 function kick(power, lift=0.08){
   const dx=ball.position.x-player.position.x, dz=ball.position.z-player.position.z;
   if(Math.hypot(dx,dz)>1.65){say('برای ضربه به توپ نزدیک‌تر شو');return;}
@@ -81,7 +85,7 @@ document.querySelector('#pass').addEventListener('pointerdown',e=>{e.preventDefa
 document.querySelector('#start').onclick=()=>{document.querySelector('#start-screen').classList.add('hidden');playing=true;say('حرکت کن و به سمت دروازه شوت بزن!');};
 document.querySelector('#pause').onclick=()=>{if(!playing)return;paused=true;document.querySelector('#pause-screen').classList.remove('hidden');};
 document.querySelector('#resume').onclick=()=>{paused=false;document.querySelector('#pause-screen').classList.add('hidden');};
-document.querySelector('#restart').onclick=()=>{score=0;updateScore();resetBall();paused=false;playing=true;document.querySelector('#pause-screen').classList.add('hidden');say('بازی از نو شروع شد');};
+document.querySelector('#restart').onclick=()=>{score=0;opponentScore=0;updateScore();resetBall();paused=false;playing=true;document.querySelector('#pause-screen').classList.add('hidden');say('بازی از نو شروع شد');};
 
 // Touch joystick and keyboard
 const base=document.querySelector('#joystick-base'), knob=document.querySelector('#joystick-knob');
@@ -108,8 +112,9 @@ function animate(){
      ball.position.x=THREE.MathUtils.lerp(ball.position.x,player.position.x+dx/(dist||1)*.65,.08);
      ball.position.z=THREE.MathUtils.lerp(ball.position.z,player.position.z+dz/(dist||1)*.65,.08);
    }
-   // Keeper tracks the ball across the goal.
-   keeper.position.x=THREE.MathUtils.clamp(keeper.position.x+(ball.position.x-keeper.position.x)*.035,-1.7,1.7);
+   // Both goalkeepers track the ball across their own goal line.
+   farKeeper.position.x=THREE.MathUtils.clamp(farKeeper.position.x+(ball.position.x-farKeeper.position.x)*.035,-1.7,1.7);
+   nearKeeper.position.x=THREE.MathUtils.clamp(nearKeeper.position.x+(ball.position.x-nearKeeper.position.x)*.035,-1.7,1.7);
 
    // Test opponent AI: closes down the ball, turns toward it, and clears it
    // back toward the player's half when close enough.
@@ -137,14 +142,20 @@ function animate(){
    ball.position.x+=ballVx;ball.position.z+=ballVz;
    ballVx*=.985;ballVz*=.988;
    if(Math.abs(ball.position.x)>10){ball.position.x=Math.sign(ball.position.x)*10;ballVx*=-.45;}
-   if(ball.position.z>6.2){ball.position.z=6.2;ballVz*=-.4;}
+   if(ball.position.z>6.55){
+     if(Math.abs(ball.position.x)<1.95){opponentScore++;updateScore();say('حریف گل زد! دوباره تلاش کن');resetBall();}
+     else {ball.position.z=6.5;ballVz=-Math.abs(ballVz)*.55;say('توپ از کنار دروازه بیرون رفت');}
+   }
    if(ball.position.z< -6.55){
      if(Math.abs(ball.position.x)<1.95){score++;updateScore();say('گل شد! آفرین ⚽');resetBall();}
-     else {ball.position.z=-6.5;ballVz=Math.abs(ballVz)*.55;say('توپ بیرون رفت!');}
+     else {ball.position.z=-6.5;ballVz=Math.abs(ballVz)*.55;say('توپ از کنار دروازه بیرون رفت');}
    }
-   // keeper blocks shots in its area
-   if(ball.position.z< -4.95 && Math.abs(ball.position.x-keeper.position.x)<.72){
-     ballVz=Math.abs(ballVz)*.75;ballVx+=(ball.position.x-keeper.position.x)*.05;ball.position.z=-4.85;
+   // Goalkeepers block shots near their goal areas.
+   if(ball.position.z< -4.95 && Math.abs(ball.position.x-farKeeper.position.x)<.72){
+     ballVz=Math.abs(ballVz)*.75;ballVx+=(ball.position.x-farKeeper.position.x)*.05;ball.position.z=-4.85;
+   }
+   if(ball.position.z>4.95 && Math.abs(ball.position.x-nearKeeper.position.x)<.72){
+     ballVz=-Math.abs(ballVz)*.75;ballVx+=(ball.position.x-nearKeeper.position.x)*.05;ball.position.z=4.85;
    }
    if(shotCooldown>0)shotCooldown-=dt;
  }
