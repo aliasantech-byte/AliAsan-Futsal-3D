@@ -22,3 +22,20 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .start-btn,.secondary-btn{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:900;background:#25c878;color:#071b2d}
 .secondary-btn{margin-top:10px;background:#2c4161;color:white}
 @media(min-width:700px){.bottom-ui{max-width:760px;margin:auto}.message{top:90px}}
+
+/* Landscape phone layout: keep controls compact and leave the full court visible. */
+@media (orientation:landscape) and (max-height:600px){
+  .topbar{top:6px;left:14px;right:14px;height:46px}
+  .brand{font-size:11px}.brand span{font-size:9px}
+  .score{padding:3px 14px}.score strong{font-size:18px}
+  .message{top:54px;font-size:11px;padding:6px 12px}
+  .bottom-ui{bottom:8px;left:14px;right:14px}
+  #joystick-base{width:88px;height:88px}
+  #joystick-knob{width:40px;height:40px}
+  .action{width:58px;height:58px;font-size:13px}
+  .shoot{width:70px;height:70px;font-size:15px}
+  .actions{gap:8px}
+  .panel{padding:16px 20px;max-width:320px}
+  .ball-icon{font-size:34px}.panel h1{font-size:21px;margin:5px 0}
+  .howto{margin:10px 0;padding:8px}
+}
