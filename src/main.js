@@ -53,16 +53,37 @@ for(const z of [-6.75,6.75]){
  for(const side of [-1,1])for(let i=0;i<=6;i++){const y=.12+i*.29;box(.018,1.9,.5,netMat,side*2,.95,z+Math.sign(z)*.25);}
 }
 line([[-4.5,0,-6.5],[-4.5,0,-4.4],[-3.4,0,-3.3],[3.4,0,-3.3],[4.5,0,-4.4],[4.5,0,-6.5]]);
-// Audience walls and arena trim
-box(22,1,.25,mat(0x30445d),0,.5,-7.2);
-box(22,1,.25,mat(0x30445d),0,.5,7.2);
-for(let x=-9;x<=9;x+=1.5){box(.7,.5,.5,mat(x%3?0x36516b:0xf0b83d),x,.35,-7.55);box(.7,.5,.5,mat(0x36516b),x,.35,7.55);}
+// Arena walls, spectator stands, advertising rails and floodlights.
+box(22,1,.25,mat(0x263b55),0,.5,-7.2);
+box(22,1,.25,mat(0x263b55),0,.5,7.2);
+for(let x=-9.5;x<=9.5;x+=.72){
+  for(let row=0;row<2;row++){
+    const seat=box(.48,.24,.42,mat((Math.round(x*10)+row)%3===0?0xf0b83d:(row?0x3978a8:0x42536e)),x,1.02+row*.34,-7.62);
+    seat.rotation.x=-.12;
+    const seat2=box(.48,.24,.42,mat((Math.round(x*10)+row)%4===0?0xe34c48:(row?0x3978a8:0x42536e)),x,1.02+row*.34,7.62);
+    seat2.rotation.x=.12;
+  }
+  box(.65,.42,.12,mat(x%3?0x1b3854:0xf0b83d),x,.28,-7.38);
+  box(.65,.42,.12,mat(x%3?0x1b3854:0xf0b83d),x,.28,7.38);
+}
+for(const x of [-10.4,10.4]){
+  box(.18,5,.18,mat(0x34465c),x,2.5,-7.5);
+  const lamp=new THREE.PointLight(0xe8f5ff,42,18,2);lamp.position.set(x*.96,5,-5.4);scene.add(lamp);
+  const lamp2=new THREE.PointLight(0xe8f5ff,42,18,2);lamp2.position.set(x*.96,5,5.4);scene.add(lamp2);
+}
+const arenaGlow=new THREE.PointLight(0x8ccaff,18,24,2);arenaGlow.position.set(0,7,0);scene.add(arenaGlow);
 
-function makePlayer(color,x,z,isKeeper=false){
- const g=new THREE.Group(),jersey=new THREE.MeshStandardMaterial({color,roughness:.62});
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.48,6,14),jersey);torso.position.y=1.12;torso.castShadow=true;g.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.235,20,16),skin);head.scale.set(.92,1.12,.95);head.position.y=1.72;head.castShadow=true;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.24,16,10,0,Math.PI*2,0,Math.PI*.48),black);hair.position.set(0,1.82,0);g.add(hair);
+function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
+ const g=new THREE.Group(),jersey=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.02});
+ const trim=new THREE.MeshStandardMaterial({color:0xf5f7fb,roughness:.55});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.5,8,18),jersey);torso.position.y=1.13;torso.castShadow=true;g.add(torso);
+ const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.37,18,12),jersey);shoulder.scale.set(1,.48,.72);shoulder.position.y=1.34;g.add(shoulder);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.235,24,18),skin);head.scale.set(.92,1.12,.95);head.position.y=1.76;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,18,12,0,Math.PI*2,0,Math.PI*.48),black);hair.position.set(0,1.86,0);g.add(hair);
+ for(const side of [-1,1]){
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),black);eye.position.set(side*.075,1.77,.211);g.add(eye);
+ }
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),skin);nose.position.set(0,1.71,.23);g.add(nose);
  const shorts=new THREE.Mesh(new THREE.BoxGeometry(.58,.32,.38),mat(isKeeper?0x202b3c:0x172b46));shorts.position.y=.69;g.add(shorts);
  const legs=[],arms=[];
  for(const side of [-1,1]){
@@ -77,24 +98,30 @@ function makePlayer(color,x,z,isKeeper=false){
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),skin);hand.position.y=-.52;arm.add(hand);arms.push(arm);
  }
  const collar=new THREE.Mesh(new THREE.TorusGeometry(.14,.028,8,18),white);collar.rotation.x=Math.PI/2;collar.position.y=1.39;g.add(collar);
- const number=new THREE.Mesh(new THREE.CircleGeometry(.105,20),white);number.position.set(0,1.16,.335);g.add(number);
+ const numberCanvas=document.createElement('canvas');numberCanvas.width=128;numberCanvas.height=128;
+ const nctx=numberCanvas.getContext('2d');nctx.fillStyle='#ffffff';nctx.beginPath();nctx.arc(64,64,60,0,Math.PI*2);nctx.fill();
+ nctx.fillStyle='#14202b';nctx.font='bold 76px Arial';nctx.textAlign='center';nctx.textBaseline='middle';nctx.fillText(String(shirtNo),64,68);
+ const numberTex=new THREE.CanvasTexture(numberCanvas);numberTex.colorSpace=THREE.SRGBColorSpace;
+ const number=new THREE.Mesh(new THREE.CircleGeometry(.115,24),new THREE.MeshBasicMaterial({map:numberTex,transparent:true}));number.position.set(0,1.16,.348);g.add(number);
+ const sleeveStripe=new THREE.Mesh(new THREE.BoxGeometry(.09,.26,.025),trim);
+ sleeveStripe.position.set(.31,1.29,.13);g.add(sleeveStripe);
  g.userData={legs,arms,isKeeper};g.position.set(x,0,z);scene.add(g);return g;
 }
-const player=makePlayer(0x287bd0,0,4.2);
-const farKeeper=makePlayer(0xe84c4c,0,-5.75,true);
-const nearKeeper=makePlayer(0x25c878,0,5.75,true);
-const opponent=makePlayer(0xf0a52e,2.8,-1.2);
+const player=makePlayer(0x176fca,0,4.2,false,'10');
+const farKeeper=makePlayer(0xe84c4c,0,-5.75,true,'1');
+const nearKeeper=makePlayer(0x25c878,0,5.75,true,'1');
+const opponent=makePlayer(0xf0a52e,2.8,-1.2,false,'7');
 const ballCanvas=document.createElement('canvas');ballCanvas.width=512;ballCanvas.height=256;const bctx=ballCanvas.getContext('2d');bctx.fillStyle='#f5f2e8';bctx.fillRect(0,0,512,256);
 for(let i=0;i<14;i++){const x=(i%7)*82-12,y=Math.floor(i/7)*128+12;bctx.fillStyle='#182536';bctx.beginPath();bctx.moveTo(x+24,y);bctx.lineTo(x+52,y+10);bctx.lineTo(x+46,y+42);bctx.lineTo(x+15,y+42);bctx.lineTo(x+7,y+12);bctx.closePath();bctx.fill();bctx.strokeStyle='#bbc2c8';bctx.lineWidth=3;bctx.stroke();}
 const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBColorSpace;
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
 
-let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0;
+let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0, opponentShots=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
 function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(opponentScore)}`;}
 function say(t){message.textContent=t;}
-function resetBall(){ball.position.set(0,.24,2.6);ballVx=0;ballVz=0;player.position.set(0,0,4.2);opponent.position.set(2.8,0,-1.2);farKeeper.position.x=0;nearKeeper.position.x=0;}
+function resetBall(){ball.position.set(0,.24,2.6);ballVx=0;ballVz=0;player.position.set(0,0,4.2);opponent.position.set(2.8,0,-1.2);farKeeper.position.x=0;nearKeeper.position.x=0;opponentShotCooldown=0.8;}
 function kick(power, lift=0.08){
   const dx=ball.position.x-player.position.x, dz=ball.position.z-player.position.z;
   if(Math.hypot(dx,dz)>1.65){say('برای ضربه به توپ نزدیک‌تر شو');return;}
@@ -133,50 +160,53 @@ function animate(){
      ball.position.x=THREE.MathUtils.lerp(ball.position.x,player.position.x+dx/(dist||1)*.65,.08);
      ball.position.z=THREE.MathUtils.lerp(ball.position.z,player.position.z+dz/(dist||1)*.65,.08);
    }
-   // Both goalkeepers track the ball across their own goal line.
-   farKeeper.position.x=THREE.MathUtils.clamp(farKeeper.position.x+(ball.position.x-farKeeper.position.x)*.035,-1.7,1.7);
-   nearKeeper.position.x=THREE.MathUtils.clamp(nearKeeper.position.x+(ball.position.x-nearKeeper.position.x)*.035,-1.7,1.7);
+   // Goalkeepers read the ball but have a reaction delay, so saves and goals are both possible.
+   farKeeper.position.x=THREE.MathUtils.clamp(farKeeper.position.x+(ball.position.x-farKeeper.position.x)*.022,-1.72,1.72);
+   nearKeeper.position.x=THREE.MathUtils.clamp(nearKeeper.position.x+(ball.position.x-nearKeeper.position.x)*.018,-1.72,1.72);
 
-   // Test opponent AI: closes down the ball, turns toward it, and clears it
-   // back toward the player's half when close enough.
+   // Opponent striker: presses the ball, creates an angle, then shoots toward the player's goal.
    const odx=ball.position.x-opponent.position.x;
    const odz=ball.position.z-opponent.position.z;
    const odist=Math.hypot(odx,odz);
-   const targetZ=ball.position.z < 2.8 ? ball.position.z : -1.2;
    const tx=ball.position.x-opponent.position.x;
-   const tz=targetZ-opponent.position.z;
+   const tz=(ball.position.z<2.0?ball.position.z:1.2)-opponent.position.z;
    const tlen=Math.hypot(tx,tz)||1;
-   if(odist>.72){
-     const speed=ball.position.z < 1.5 ? .072 : .045;
+   if(odist>.78){
+     const speed=ball.position.z<1.7?.068:.052;
      opponent.position.x=THREE.MathUtils.clamp(opponent.position.x+tx/tlen*speed,-9.2,9.2);
      opponent.position.z=THREE.MathUtils.clamp(opponent.position.z+tz/tlen*speed,-4.9,5.7);
      opponent.rotation.y=Math.atan2(tx,tz);
    }
    if(opponentShotCooldown>0) opponentShotCooldown-=dt;
-   if(odist<.9 && opponentShotCooldown<=0){
-     ballVx=THREE.MathUtils.clamp(odx*.10,-.16,.16);
-     ballVz=.19;
-     ball.position.y=.3;
-     opponentShotCooldown=1.1;
-     say('حریف به توپ رسید؛ توپ را پس بگیر!');
+   // A shot is triggered only when the striker is close to the ball and facing the player's half.
+   if(odist<1.02 && opponentShotCooldown<=0 && ball.position.z<4.8){
+     const targetCorner=(opponentShots++%2===0)?-1.45:1.45;
+     const aim=THREE.MathUtils.clamp((targetCorner-ball.position.x)*.105,-.20,.20);
+     ballVx=aim;
+     ballVz=.235;
+     ball.position.y=.34;
+     opponentShotCooldown=2.2;
+     opponent.rotation.y=Math.atan2(aim,1);
+     say('بازیکن حریف شوت زد! جلوی گل را بگیر!');
    }
    ball.position.x+=ballVx;ball.position.z+=ballVz;
    ballVx*=.985;ballVz*=.988;
    if(Math.abs(ball.position.x)>10){ball.position.x=Math.sign(ball.position.x)*10;ballVx*=-.45;}
    if(ball.position.z>6.55){
-     if(Math.abs(ball.position.x)<1.95){opponentScore++;updateScore();say('حریف گل زد! دوباره تلاش کن');resetBall();}
+     if(Math.abs(ball.position.x)<1.95){opponentScore++;updateScore();say('گل حریف! نتیجه '+fa(score)+' - '+fa(opponentScore));resetBall();}
      else {ball.position.z=6.5;ballVz=-Math.abs(ballVz)*.55;say('توپ از کنار دروازه بیرون رفت');}
    }
    if(ball.position.z< -6.55){
-     if(Math.abs(ball.position.x)<1.95){score++;updateScore();say('گل شد! آفرین ⚽');resetBall();}
+     if(Math.abs(ball.position.x)<1.95){score++;updateScore();say('گل شد! نتیجه '+fa(score)+' - '+fa(opponentScore)+' ⚽');resetBall();}
      else {ball.position.z=-6.5;ballVz=Math.abs(ballVz)*.55;say('توپ از کنار دروازه بیرون رفت');}
    }
    // Goalkeepers block shots near their goal areas.
    if(ball.position.z< -4.95 && Math.abs(ball.position.x-farKeeper.position.x)<.72){
      ballVz=Math.abs(ballVz)*.75;ballVx+=(ball.position.x-farKeeper.position.x)*.05;ball.position.z=-4.85;
    }
-   if(ball.position.z>4.95 && Math.abs(ball.position.x-nearKeeper.position.x)<.72){
-     ballVz=-Math.abs(ballVz)*.75;ballVx+=(ball.position.x-nearKeeper.position.x)*.05;ball.position.z=4.85;
+   if(ball.position.z>4.95 && Math.abs(ball.position.x-nearKeeper.position.x)<.48){
+     ballVz=-Math.abs(ballVz)*.68;ballVx+=(ball.position.x-nearKeeper.position.x)*.075;ball.position.z=4.85;
+     say('دروازه‌بان توپ حریف را مهار کرد!');
    }
    if(shotCooldown>0)shotCooldown-=dt;
  }
