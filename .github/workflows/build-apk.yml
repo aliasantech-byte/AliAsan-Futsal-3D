@@ -49,8 +49,8 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
           content, count = re.subn(
-              r'<activity\\b([^>]*)>',
-              lambda m: '<activity' + re.sub(r'\\s+android:screenOrientation="[^"]*"', '', m.group(1)) + ' android:screenOrientation="landscape">',
+              r'<activity\b([^>]*)>',
+              lambda m: '<activity' + re.sub(r'\s+android:screenOrientation="[^"]*"', '', m.group(1)) + ' android:screenOrientation="landscape">',
               content,
               count=1
           )
