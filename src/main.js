@@ -224,7 +224,7 @@ for(let i=0;i<14;i++){const x=(i%7)*82-12,y=Math.floor(i/7)*128+12;bctx.fillStyl
 const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBColorSpace;
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,.35);ball.castShadow=true;scene.add(ball);
 
-let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0, opponentShots=0;
+let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0, opponentShots=0, teamPassCooldown=0;
 let cameraFollowZ=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
@@ -242,8 +242,32 @@ function kick(power, lift=0.08){
   player.userData.kickTimer=.38;
   player.userData.kickStrength=power>.18?1:.68;
 }
+function passToTeammate(fromActor, teammates, forwardSign=-1){
+  const candidates=teammates.filter(p=>p!==fromActor);
+  if(!candidates.length)return false;
+  let target=null,best=-Infinity;
+  for(const mate of candidates){
+    const dx=mate.position.x-ball.position.x,dz=mate.position.z-ball.position.z;
+    const distance=Math.hypot(dx,dz);
+    const forward=(mate.position.z-fromActor.position.z)*forwardSign;
+    const spacing=Math.min(distance,8);
+    const score=forward*1.7+spacing*.22-Math.abs(dx)*.035;
+    if(distance>1.3 && score>best){best=score;target=mate;}
+  }
+  if(!target)return false;
+  const dx=target.position.x-ball.position.x,dz=target.position.z-ball.position.z;
+  const len=Math.hypot(dx,dz)||1;
+  ballVx=dx/len*.19;ballVz=dz/len*.19;
+  ball.position.y=.29;
+  if(fromActor.userData){fromActor.userData.kickTimer=.3;fromActor.userData.kickStrength=.65;}
+  teamPassCooldown=1.15;
+  return true;
+}
 document.querySelector('#shoot').addEventListener('pointerdown',e=>{e.preventDefault();if(playing&&!paused)kick(.24,.18);});
-document.querySelector('#pass').addEventListener('pointerdown',e=>{e.preventDefault();if(playing&&!paused)kick(.13,.04);});
+document.querySelector('#pass').addEventListener('pointerdown',e=>{e.preventDefault();if(!playing||paused)return;
+  if(Math.hypot(ball.position.x-player.position.x,ball.position.z-player.position.z)>1.65){say('برای پاس به توپ نزدیک‌تر شو');return;}
+  if(!passToTeammate(player,[player,...blueTeam],-1))say('هم‌تیمی آزادی برای پاس وجود ندارد');
+});
 document.querySelector('#start').onclick=()=>{document.querySelector('#start-screen').classList.add('hidden');playing=true;say('حرکت کن و به سمت دروازه شوت بزن!');};
 document.querySelector('#pause').onclick=()=>{if(!playing)return;paused=true;document.querySelector('#pause-screen').classList.remove('hidden');};
 document.querySelector('#resume').onclick=()=>{paused=false;document.querySelector('#pause-screen').classList.add('hidden');};
@@ -285,33 +309,48 @@ function animate(){
 
    // Positional team AI: defenders and attackers hold their lanes instead of chasing as a pack.
    const bx=ball.position.x, bz=ball.position.z;
+   const blueHasBall=Math.hypot(bx-player.position.x,bz-player.position.z)<1.55 || blueTeam.some(p=>Math.hypot(bx-p.position.x,bz-p.position.z)<1.35);
+   const redHasBall=Math.hypot(bx-opponent.position.x,bz-opponent.position.z)<1.5 || redTeam.some(p=>Math.hypot(bx-p.position.x,bz-p.position.z)<1.35);
    const blueRoles=[
-     {x:-7.0,z:3.7,shift:.16},   // left defender
-     {x:-3.2,z:2.5,shift:.24},   // holding midfielder
-     {x:3.2,z:2.5,shift:.24},    // right midfielder
-     {x:7.0,z:-1.3,shift:.18}    // forward stays high
+     {x:-7.0,z:blueHasBall?4.5:5.0,shift:.12},    // defender holds back
+     {x:-3.2,z:blueHasBall?1.1:3.0,shift:.22},    // support midfielder
+     {x:3.2,z:blueHasBall?-.2:3.0,shift:.22},     // attacking support
+     {x:6.5,z:blueHasBall?-4.8:-1.0,shift:.16}    // striker makes a forward run
    ];
+   let bluePressIndex=-1,bluePressDistance=Infinity;
+   if(redHasBall)blueTeam.forEach((p,i)=>{const d=Math.hypot(bx-p.position.x,bz-p.position.z);if(d<bluePressDistance){bluePressDistance=d;bluePressIndex=i;}});
    blueTeam.forEach((actor,i)=>{
      const role=blueRoles[i];
-     const tx=THREE.MathUtils.clamp(role.x+bx*role.shift,-8.8,8.8);
-     const tz=THREE.MathUtils.clamp(role.z+bz*.13,-6.8,6.8);
+     let tx=role.x+bx*role.shift;
+     let tz=role.z+bz*.10;
+     if(redHasBall && i===bluePressIndex){tx=bx*.72;tz=bz*.72;}
+     if(!blueHasBall && !redHasBall && i===3)tz=-2.6+bz*.08;
+     tx=THREE.MathUtils.clamp(tx,-8.8,8.8);tz=THREE.MathUtils.clamp(tz,-6.8,6.8);
      const dx=tx-actor.position.x,dz=tz-actor.position.z,dist=Math.hypot(dx,dz);
-     const step=Math.min(dist,2.8*dt);
+     const step=Math.min(dist,(redHasBall&&i===bluePressIndex?3.5:3.0)*dt);
      if(dist>.08){actor.position.x+=dx/dist*step;actor.position.z+=dz/dist*step;actor.rotation.y=Math.atan2(dx,dz);actor.userData.aiMoving=true;}
      else actor.userData.aiMoving=false;
    });
+   if(teamPassCooldown>0)teamPassCooldown-=dt;
+   if(blueHasBall && teamPassCooldown<=0){
+     const carrier=blueTeam.find(p=>Math.hypot(bx-p.position.x,bz-p.position.z)<1.05);
+     if(carrier && Math.random()<.012)passToTeammate(carrier,[player,...blueTeam],-1);
+   }
    const redRoles=[
-     {x:-7.0,z:-3.8,shift:.16},  // left defender
-     {x:-3.2,z:-2.3,shift:.23},  // central defender
-     {x:3.2,z:-2.3,shift:.23},   // central defender
-     {x:7.0,z:1.8,shift:.18}     // attacking winger
+     {x:-7.0,z:redHasBall?-5.0:-4.6,shift:.12},
+     {x:-3.2,z:redHasBall?-2.8:-3.5,shift:.20},
+     {x:3.2,z:redHasBall?-1.5:-3.5,shift:.20},
+     {x:7.0,z:redHasBall?3.0:1.0,shift:.16}
    ];
+   let redPressIndex=-1,redPressDistance=Infinity;
+   if(blueHasBall)redTeam.forEach((p,i)=>{const d=Math.hypot(bx-p.position.x,bz-p.position.z);if(d<redPressDistance){redPressDistance=d;redPressIndex=i;}});
    redTeam.forEach((actor,i)=>{
      const role=redRoles[i];
-     const tx=THREE.MathUtils.clamp(role.x+bx*role.shift,-8.8,8.8);
-     const tz=THREE.MathUtils.clamp(role.z+bz*.12,-6.8,6.8);
+     let tx=role.x+bx*role.shift,tz=role.z+bz*.10;
+     if(blueHasBall && i===redPressIndex){tx=bx*.72;tz=bz*.72;}
+     tx=THREE.MathUtils.clamp(tx,-8.8,8.8);tz=THREE.MathUtils.clamp(tz,-6.8,6.8);
      const dx=tx-actor.position.x,dz=tz-actor.position.z,dist=Math.hypot(dx,dz);
-     const step=Math.min(dist,2.6*dt);
+     const step=Math.min(dist,(blueHasBall&&i===redPressIndex?3.3:2.8)*dt);
      if(dist>.08){actor.position.x+=dx/dist*step;actor.position.z+=dz/dist*step;actor.rotation.y=Math.atan2(dx,dz);actor.userData.aiMoving=true;}
      else actor.userData.aiMoving=false;
    });
