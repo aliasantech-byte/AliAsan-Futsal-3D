@@ -161,9 +161,19 @@ for(const end of [-1,1]){
 function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
  const g=new THREE.Group(),jersey=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.02});
  const trim=new THREE.MeshStandardMaterial({color:0xf5f7fb,roughness:.55});
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.5,8,18),jersey);torso.position.y=1.13;torso.castShadow=true;g.add(torso);
- const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.37,18,12),jersey);shoulder.scale.set(1,.48,.72);shoulder.position.y=1.34;g.add(shoulder);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.235,24,18),skin);head.scale.set(.92,1.12,.95);head.position.y=1.76;head.castShadow=true;g.add(head);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.5,10,20),jersey);
+ torso.position.y=1.13;torso.castShadow=true;torso.receiveShadow=true;g.add(torso);
+ const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.37,20,14),jersey);
+ shoulder.scale.set(1,.48,.72);shoulder.position.y=1.34;shoulder.castShadow=true;g.add(shoulder);
+ // Layered jersey panels and subtle collar detail give the kit more definition.
+ const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.34,.48,.018),trim);
+ chestPanel.position.set(0,1.16,.354);g.add(chestPanel);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.235,28,20),skin);
+ head.scale.set(.92,1.12,.95);head.position.y=1.76;head.castShadow=true;g.add(head);
+ for(const side of [-1,1]){
+   const ear=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),skin);
+   ear.position.set(side*.225,1.73,0);g.add(ear);
+ }
  const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,18,12,0,Math.PI*2,0,Math.PI*.48),black);hair.position.set(0,1.86,0);g.add(hair);
  for(const side of [-1,1]){
    const eye=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),black);eye.position.set(side*.075,1.77,.211);g.add(eye);
@@ -190,7 +200,7 @@ function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
  const number=new THREE.Mesh(new THREE.CircleGeometry(.115,24),new THREE.MeshBasicMaterial({map:numberTex,transparent:true}));number.position.set(0,1.16,.348);g.add(number);
  const sleeveStripe=new THREE.Mesh(new THREE.BoxGeometry(.09,.26,.025),trim);
  sleeveStripe.position.set(.31,1.29,.13);g.add(sleeveStripe);
- g.userData={legs,arms,isKeeper};g.position.set(x,0,z);scene.add(g);return g;
+ g.userData={legs,arms,isKeeper,torso,head};g.position.set(x,0,z);scene.add(g);return g;
 }
 const player=makePlayer(0x176fca,0,1.05,false,'10');
 const farKeeper=makePlayer(0xe84c4c,0,-5.75,true,'1');
@@ -245,14 +255,19 @@ base.addEventListener('pointerup',release);base.addEventListener('pointercancel'
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(renderer.info.render.frame?0.016:0.016,0.033);
+ const dt=Math.min(0.033,0.016);
+ let playerMoving=false;
  if(playing&&!paused){
-   let ix=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-   let iz=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+   // Camera-relative controls: right/left move across the screen (Z axis),
+   // up/down move toward the far/near touchline (X axis).
+   let ix=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+   let iz=-joy.x-(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?1:0);
    const l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l;}
-   player.position.x=THREE.MathUtils.clamp(player.position.x+ix*.105,-9.6,9.6);
-   player.position.z=THREE.MathUtils.clamp(player.position.z+iz*.105,-5.7,5.9);
-   if(l>.08)player.rotation.y=Math.atan2(ix,iz);
+   playerMoving=l>.08;
+   const moveSpeed=6.2*dt;
+   player.position.x=THREE.MathUtils.clamp(player.position.x+ix*moveSpeed,-9.6,9.6);
+   player.position.z=THREE.MathUtils.clamp(player.position.z+iz*moveSpeed,-5.7,5.9);
+   if(playerMoving)player.rotation.y=Math.atan2(ix,iz);
    const dx=ball.position.x-player.position.x,dz=ball.position.z-player.position.z,dist=Math.hypot(dx,dz);
    if(dist<1.05 && Math.abs(ballVz)<.14){
      ballVx+=ix*.002;ballVz+=iz*.002;
@@ -312,10 +327,14 @@ function animate(){
  ball.rotation.x+=ballVz*.08;ball.rotation.z-=ballVx*.08;
  const t=performance.now()*.012;
  for(const actor of [player,opponent,farKeeper,nearKeeper,...blueTeam,...redTeam]){
-  const moving=actor===player?Math.hypot(joy.x,joy.y)>.08:(actor===opponent?Math.hypot(ball.position.x-opponent.position.x,ball.position.z-opponent.position.z)>.9:false);
-  const swing=moving?Math.sin(t+(actor===opponent?1:0))*.48:0;
-  actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
-  actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
+  const moving=actor===player?playerMoving:(actor===opponent?Math.hypot(ball.position.x-opponent.position.x,ball.position.z-opponent.position.z)>.9:false);
+  const phase=t+(actor===opponent?1:0);
+  const swing=moving?Math.sin(phase)*.58:0;
+  actor.userData.legs[0].rotation.x=swing;
+  actor.userData.legs[1].rotation.x=-swing;
+  actor.userData.arms[0].rotation.x=-swing*.62;
+  actor.userData.arms[1].rotation.x=swing*.62;
+  actor.position.y=moving?Math.abs(Math.sin(phase*2))*.035:0;
  }
  // Smoothly follow the ball along the sideline, with a small capped movement.
  cameraFollowZ=THREE.MathUtils.lerp(
