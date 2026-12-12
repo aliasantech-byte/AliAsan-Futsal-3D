@@ -200,7 +200,7 @@ function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
  const number=new THREE.Mesh(new THREE.CircleGeometry(.115,24),new THREE.MeshBasicMaterial({map:numberTex,transparent:true}));number.position.set(0,1.16,.348);g.add(number);
  const sleeveStripe=new THREE.Mesh(new THREE.BoxGeometry(.09,.26,.025),trim);
  sleeveStripe.position.set(.31,1.29,.13);g.add(sleeveStripe);
- g.userData={legs,arms,isKeeper,torso,head};g.position.set(x,0,z);scene.add(g);return g;
+ g.userData={legs,arms,isKeeper,torso,head,kickTimer:0,kickStrength:1};g.position.set(x,0,z);scene.add(g);return g;
 }
 const player=makePlayer(0x176fca,0,1.05,false,'10');
 const farKeeper=makePlayer(0xe84c4c,0,-5.75,true,'1');
@@ -235,7 +235,12 @@ function kick(power, lift=0.08){
   const dx=ball.position.x-player.position.x, dz=ball.position.z-player.position.z;
   if(Math.hypot(dx,dz)>1.65){say('برای ضربه به توپ نزدیک‌تر شو');return;}
   ballVx=THREE.MathUtils.clamp(dx*.45,-.9,.9);
-  ballVz=-power; ball.position.y=.27+lift; shotCooldown=.25;
+  ballVz=-power;
+  ball.position.y=.27+lift;
+  shotCooldown=.25;
+  // Trigger a short foot swing and upper-body follow-through.
+  player.userData.kickTimer=.38;
+  player.userData.kickStrength=power>.18?1:.68;
 }
 document.querySelector('#shoot').addEventListener('pointerdown',e=>{e.preventDefault();if(playing&&!paused)kick(.24,.18);});
 document.querySelector('#pass').addEventListener('pointerdown',e=>{e.preventDefault();if(playing&&!paused)kick(.13,.04);});
@@ -334,6 +339,17 @@ function animate(){
   actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.62;
   actor.userData.arms[1].rotation.x=swing*.62;
+  if(actor===player && actor.userData.kickTimer>0){
+    actor.userData.kickTimer=Math.max(0,actor.userData.kickTimer-.016);
+    const progress=1-actor.userData.kickTimer/.38;
+    const kickArc=Math.sin(Math.min(1,progress*1.35)*Math.PI)*actor.userData.kickStrength;
+    actor.userData.legs[1].rotation.x=swing+kickArc*1.15;
+    actor.userData.arms[0].rotation.x-=kickArc*.38;
+    actor.userData.arms[1].rotation.x+=kickArc*.5;
+    actor.userData.torso.rotation.x=-kickArc*.10;
+  }else if(actor===player){
+    actor.userData.torso.rotation.x=THREE.MathUtils.lerp(actor.userData.torso.rotation.x,0,.24);
+  }
   actor.position.y=moving?Math.abs(Math.sin(phase*2))*.035:0;
  }
  // Smoothly follow the ball along the sideline, with a small capped movement.
