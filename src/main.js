@@ -3,15 +3,14 @@ import './style.css';
 
 const root = document.querySelector('#game-root');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc6df);
-scene.fog = new THREE.Fog(0x9bc6df, 55, 105);
+// Grass-colored background is a safety fallback: no sky or outside arena.
+scene.background = new THREE.Color(0x287f4a);
 
-// High broadcast camera aimed steeply down at the playing surface.
-// The horizon and sky are deliberately excluded from the frame.
-const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 28, 4.8);
+// Orthographic broadcast camera: the frame is fitted to the pitch aspect,
+// and the camera looks almost straight down so only the playing surface appears.
+const camera = new THREE.OrthographicCamera(-12.7, 12.7, 7.15, -7.15, 0.1, 100);
+camera.position.set(0, 30, 4.5);
 camera.lookAt(0, 0, 0);
-camera.rotation.z = 0;
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -35,7 +34,7 @@ for(let y=0;y<1024;y++){turfCtx.fillStyle=Math.floor(y/128)%2?'#267d49':'#2d9254
 for(let i=0;i<30000;i++){turfCtx.fillStyle=Math.random()>.5?'rgba(220,255,220,.06)':'rgba(0,25,8,.08)';turfCtx.fillRect(Math.random()*1024,Math.random()*1024,1+Math.random()*2,1);}
 const turfTexture=new THREE.CanvasTexture(turfCanvas);turfTexture.colorSpace=THREE.SRGBColorSpace;turfTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const turfMat=new THREE.MeshStandardMaterial({map:turfTexture,roughness:.96});
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,14),turfMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(26,18),turfMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 function line(points, material=white, radius=0.035){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(24,points.length*8),radius,6,false),material); mesh.position.y=.025; scene.add(mesh); return mesh;
@@ -282,12 +281,12 @@ function animate(){
   actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
  }
- // Keep the camera fixed over the pitch: no upward tilt or horizon drift.
- camera.position.x=THREE.MathUtils.lerp(camera.position.x,0,.025);
- camera.position.z=THREE.MathUtils.lerp(camera.position.z,4.8,.025);
+ // Keep the camera locked above the grass; never reveal the horizon or stands.
+ camera.position.x=0;
+ camera.position.z=4.5;
  camera.lookAt(0,0,0);
  for(const fan of crowdGroups)fan.arm.rotation.z=Math.sin(t*.65+fan.phase)*.34-(fan.phase%2?-.3:.3);
  renderer.render(scene,camera);
 }
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
+addEventListener('resize',()=>{const aspect=innerWidth/innerHeight;const viewHeight=Math.max(14.2,22/aspect);const viewWidth=viewHeight*aspect;camera.left=-viewWidth/2;camera.right=viewWidth/2;camera.top=viewHeight/2;camera.bottom=-viewHeight/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
