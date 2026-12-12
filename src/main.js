@@ -29,11 +29,46 @@ sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-16; sun.shadow.camera
 
 const mat = (color, roughness=0.8) => new THREE.MeshStandardMaterial({color, roughness});
 const green1=mat(0x248b55), green2=mat(0x2d9a5d), white=mat(0xffffff), navy=mat(0x17365d), yellow=mat(0xffc928), skin=mat(0xf0b58a), black=mat(0x14202b), red=mat(0xe34c48);
-const turfCanvas=document.createElement('canvas');turfCanvas.width=1024;turfCanvas.height=1024;const turfCtx=turfCanvas.getContext('2d');
-for(let y=0;y<1024;y++){turfCtx.fillStyle=Math.floor(y/128)%2?'#267d49':'#2d9254';turfCtx.fillRect(0,y,1024,1);}
-for(let i=0;i<30000;i++){turfCtx.fillStyle=Math.random()>.5?'rgba(220,255,220,.06)':'rgba(0,25,8,.08)';turfCtx.fillRect(Math.random()*1024,Math.random()*1024,1+Math.random()*2,1);}
-const turfTexture=new THREE.CanvasTexture(turfCanvas);turfTexture.colorSpace=THREE.SRGBColorSpace;turfTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const turfMat=new THREE.MeshStandardMaterial({map:turfTexture,roughness:.96});
+// Procedural high-detail turf: mowing bands, fine blades and natural color variation.
+const turfCanvas=document.createElement('canvas');
+turfCanvas.width=1024;turfCanvas.height=1024;
+const turfCtx=turfCanvas.getContext('2d');
+const turfRand=(()=>{let seed=73129;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
+for(let y=0;y<1024;y++){
+  const band=Math.floor(y/128)%2;
+  turfCtx.fillStyle=band?'#247b43':'#2d8b4b';
+  turfCtx.fillRect(0,y,1024,1);
+}
+// Soft patches prevent the surface from looking like a flat repeating pattern.
+for(let i=0;i<1800;i++){
+  const x=turfRand()*1024,y=turfRand()*1024,r=5+turfRand()*24;
+  turfCtx.fillStyle=turfRand()>.5?'rgba(130,190,92,.055)':'rgba(5,45,19,.07)';
+  turfCtx.beginPath();turfCtx.ellipse(x,y,r,r*(.25+turfRand()*.4),turfRand()*Math.PI,0,Math.PI*2);turfCtx.fill();
+}
+// Fine short blades, with subtle alternating greens and varied directions.
+for(let i=0;i<52000;i++){
+  const x=turfRand()*1024,y=turfRand()*1024;
+  const len=2+turfRand()*7,lean=(turfRand()-.5)*3.2;
+  const light=turfRand();
+  turfCtx.strokeStyle=light>.58?'rgba(157,205,111,.23)':(light>.25?'rgba(8,65,29,.22)':'rgba(205,224,145,.13)');
+  turfCtx.lineWidth=.55+turfRand()*.75;
+  turfCtx.beginPath();turfCtx.moveTo(x,y);turfCtx.lineTo(x+lean,y-len);turfCtx.stroke();
+}
+// Very fine grain adds texture without importing large image assets.
+for(let i=0;i<18000;i++){
+  const x=turfRand()*1024,y=turfRand()*1024;
+  turfCtx.fillStyle=turfRand()>.5?'rgba(230,245,205,.12)':'rgba(0,20,8,.13)';
+  turfCtx.fillRect(x,y,.7+turfRand()*1.1,.7+turfRand()*1.1);
+}
+const turfTexture=new THREE.CanvasTexture(turfCanvas);
+turfTexture.colorSpace=THREE.SRGBColorSpace;
+turfTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const turfMat=new THREE.MeshStandardMaterial({
+  map:turfTexture,
+  bumpMap:turfTexture,
+  bumpScale:.018,
+  roughness:.94
+});
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(26,18),turfMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 function line(points, material=white, radius=0.035){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
