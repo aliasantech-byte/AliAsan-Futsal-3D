@@ -6,10 +6,10 @@ const scene = new THREE.Scene();
 // Grass-colored background is a safety fallback: no sky or outside arena.
 scene.background = new THREE.Color(0x287f4a);
 
-// Orthographic broadcast camera: the frame is fitted to the pitch aspect,
-// and the camera looks almost straight down so only the playing surface appears.
-const camera = new THREE.OrthographicCamera(-12.7, 12.7, 7.15, -7.15, 0.1, 100);
-camera.position.set(0, 30, 4.5);
+// Elevated sideline broadcast camera inspired by football TV coverage.
+// It looks across the court rather than straight down from above.
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 120);
+camera.position.set(17, 12, 0);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -180,6 +180,7 @@ const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBC
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,.35);ball.castShadow=true;scene.add(ball);
 
 let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0, opponentShots=0;
+let cameraFollowZ=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
 function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(opponentScore)}`;}
@@ -281,23 +282,21 @@ function animate(){
   actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
  }
- // Keep the camera locked above the grass; never reveal the horizon or stands.
- camera.position.x=0;
- camera.position.z=4.5;
- camera.lookAt(0,0,0);
+ // Smoothly follow the ball along the sideline, with a small capped movement.
+ cameraFollowZ=THREE.MathUtils.lerp(
+   cameraFollowZ,
+   THREE.MathUtils.clamp(ball.position.z*.2,-1.15,1.15),
+   .035
+ );
+ camera.position.set(17,12,cameraFollowZ);
+ camera.lookAt(0,0,cameraFollowZ);
  for(const fan of crowdGroups)fan.arm.rotation.z=Math.sin(t*.65+fan.phase)*.34-(fan.phase%2?-.3:.3);
  renderer.render(scene,camera);
 }
 animate();
 function fitPitchCamera(){
- const aspect=innerWidth/innerHeight;
- const viewHeight=Math.max(14.2,22/aspect);
- const viewWidth=viewHeight*aspect;
- camera.left=-viewWidth/2;camera.right=viewWidth/2;
- camera.top=viewHeight/2;camera.bottom=-viewHeight/2;
+ camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
- // Extend the same grass texture to every edge of the screen on wide phones.
- floor.scale.set(viewWidth+1,viewHeight+1,1);
  renderer.setSize(innerWidth,innerHeight);
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 }
