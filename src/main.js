@@ -6,11 +6,12 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc6df);
 scene.fog = new THREE.Fog(0x9bc6df, 55, 105);
 
-// Elevated TV broadcast camera inspired by football-game match presentation.
-// It keeps the centre circle, both goal areas and the full width of the court visible.
-const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 19, 17.5);
-camera.lookAt(0, 0.1, 0);
+// High broadcast camera aimed steeply down at the playing surface.
+// The horizon and sky are deliberately excluded from the frame.
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 180);
+camera.position.set(0, 28, 4.8);
+camera.lookAt(0, 0, 0);
+camera.rotation.z = 0;
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -281,10 +282,10 @@ function animate(){
   actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
  }
- // Very subtle horizontal broadcast-camera follow without losing the full-pitch framing.
- camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.055,.012);
- camera.position.z=THREE.MathUtils.lerp(camera.position.z,17.5,.012);
- camera.lookAt(player.position.x*.035,.1,0);
+ // Keep the camera fixed over the pitch: no upward tilt or horizon drift.
+ camera.position.x=THREE.MathUtils.lerp(camera.position.x,0,.025);
+ camera.position.z=THREE.MathUtils.lerp(camera.position.z,4.8,.025);
+ camera.lookAt(0,0,0);
  for(const fan of crowdGroups)fan.arm.rotation.z=Math.sin(t*.65+fan.phase)*.34-(fan.phase%2?-.3:.3);
  renderer.render(scene,camera);
 }
