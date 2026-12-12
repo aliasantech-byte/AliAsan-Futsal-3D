@@ -100,8 +100,12 @@ for(const z of [-8.25,8.25]){
 }
 line([[-4.5,0,-8],[-4.5,0,-5.4],[-3.4,0,-4.3],[3.4,0,-4.3],[4.5,0,-5.4],[4.5,0,-8]]);
 // Arena walls, spectator stands, advertising rails and floodlights.
-box(22,1,.25,mat(0x263b55),0,.5,-8.7);
-box(22,1,.25,mat(0x263b55),0,.5,8.7);
+// Keep the goal mouths open: side barriers stop before the goal frame.
+for(const end of [-1,1]){
+  for(const side of [-1,1]){
+    box(6.6,1,.25,mat(0x263b55),side*5.55,.5,end*8.7);
+  }
+}
 for(let x=-9.5;x<=9.5;x+=.72){
   for(let row=0;row<2;row++){
     const seat=box(.48,.24,.42,mat((Math.round(x*10)+row)%3===0?0xf0b83d:(row?0x3978a8:0x42536e)),x,1.02+row*.34,-9.12);
@@ -133,7 +137,8 @@ for(const end of [-1,1]){
   for(let row=0;row<2;row++){
     for(let i=0;i<27;i++){
       const x=-9.3+i*.715+(row%2)*.16;
-      const z=end* (7.91+row*.17);
+      // Spectators sit behind the goal nets, never on the court or in front of the goal.
+      const z=end* (9.55+row*.48);
       const g=new THREE.Group();
       const skinMat=crowdSkin[(i*3+row*2+(end>0?1:0))%crowdSkin.length];
       const shirt=crowdShirts[(i*5+row*3+(end>0?2:0))%crowdShirts.length];
@@ -354,6 +359,41 @@ function animate(){
      if(dist>.08){actor.position.x+=dx/dist*step;actor.position.z+=dz/dist*step;actor.rotation.y=Math.atan2(dx,dz);actor.userData.aiMoving=true;}
      else actor.userData.aiMoving=false;
    });
+
+   // Active ball pressure: only the closest available outfield player from each
+   // side leaves the formation to contest the ball. Teammates keep their lanes.
+   const userOnBall=Math.hypot(bx-player.position.x,bz-player.position.z)<1.45;
+   let blueChaser=null,blueChaserDist=Infinity;
+   if(!userOnBall){
+     for(const actor of blueTeam){
+       const d=Math.hypot(bx-actor.position.x,bz-actor.position.z);
+       if(d<blueChaserDist){blueChaserDist=d;blueChaser=actor;}
+     }
+   }
+   if(blueChaser && blueChaserDist>.82){
+     const dx=bx-blueChaser.position.x,dz=bz-blueChaser.position.z,len=Math.hypot(dx,dz)||1;
+     const step=Math.min(blueChaserDist-.72,4.0*dt);
+     blueChaser.position.x+=dx/len*step;blueChaser.position.z+=dz/len*step;
+     blueChaser.rotation.y=Math.atan2(dx,dz);blueChaser.userData.aiMoving=true;
+   }else if(blueChaser && blueChaserDist<=.98 && Math.abs(ballVz)<.12){
+     ballVx=THREE.MathUtils.lerp(ballVx,(0-bx)*.018,.16);
+     ballVz=THREE.MathUtils.lerp(ballVz,-.085,.12);
+   }
+
+   let redChaser=null,redChaserDist=Infinity;
+   for(const actor of redTeam){
+     const d=Math.hypot(bx-actor.position.x,bz-actor.position.z);
+     if(d<redChaserDist){redChaserDist=d;redChaser=actor;}
+   }
+   if(redChaser && redChaserDist>.82 && blueHasBall){
+     const dx=bx-redChaser.position.x,dz=bz-redChaser.position.z,len=Math.hypot(dx,dz)||1;
+     const step=Math.min(redChaserDist-.72,3.8*dt);
+     redChaser.position.x+=dx/len*step;redChaser.position.z+=dz/len*step;
+     redChaser.rotation.y=Math.atan2(dx,dz);redChaser.userData.aiMoving=true;
+   }else if(redChaser && redChaserDist<=.98 && Math.abs(ballVz)<.12){
+     ballVx=THREE.MathUtils.lerp(ballVx,(0-bx)*.018,.16);
+     ballVz=THREE.MathUtils.lerp(ballVz,.085,.12);
+   }
 
    // Opponent striker: presses the ball, creates an angle, then shoots toward the player's goal.
    const odx=ball.position.x-opponent.position.x;
