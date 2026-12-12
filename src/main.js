@@ -289,4 +289,17 @@ function animate(){
  renderer.render(scene,camera);
 }
 animate();
-addEventListener('resize',()=>{const aspect=innerWidth/innerHeight;const viewHeight=Math.max(14.2,22/aspect);const viewWidth=viewHeight*aspect;camera.left=-viewWidth/2;camera.right=viewWidth/2;camera.top=viewHeight/2;camera.bottom=-viewHeight/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
+function fitPitchCamera(){
+ const aspect=innerWidth/innerHeight;
+ const viewHeight=Math.max(14.2,22/aspect);
+ const viewWidth=viewHeight*aspect;
+ camera.left=-viewWidth/2;camera.right=viewWidth/2;
+ camera.top=viewHeight/2;camera.bottom=-viewHeight/2;
+ camera.updateProjectionMatrix();
+ // Extend the same grass texture to every edge of the screen on wide phones.
+ floor.scale.set(viewWidth+1,viewHeight+1,1);
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+}
+fitPitchCamera();
+addEventListener('resize',fitPitchCamera);
