@@ -6,11 +6,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc6df);
 scene.fog = new THREE.Fog(0x9bc6df, 55, 105);
 
-// Broadcast-style sideline camera: the court is viewed across its width,
-// with the near goalkeeper clearly visible in the foreground.
-const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 160);
-camera.position.set(17.5, 12.4, 10.5);
-camera.lookAt(0, 0.15, 0);
+// Elevated TV broadcast camera inspired by football-game match presentation.
+// It keeps the centre circle, both goal areas and the full width of the court visible.
+const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 180);
+camera.position.set(0, 19, 17.5);
+camera.lookAt(0, 0.1, 0);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -42,6 +42,15 @@ function line(points, material=white, radius=0.035){
 line([[-10.5,0,-6.5],[10.5,0,-6.5],[10.5,0,6.5],[-10.5,0,6.5],[-10.5,0,-6.5]]);
 line([[0,0,-6.5],[0,0,6.5]]);
 const circle=[]; for(let i=0;i<=64;i++){const a=i/64*Math.PI*2;circle.push([1.7*Math.cos(a),0,1.7*Math.sin(a)]);} line(circle);
+// Clear futsal penalty areas, arcs and penalty marks at both ends.
+for(const end of [-1,1]){
+  const z=end*6.5;
+  line([[-4.1,0,z],[ -4.1,0,end*3.9],[-3.4,0,end*3.25],[3.4,0,end*3.25],[4.1,0,end*3.9],[4.1,0,z]]);
+  const arc=[];
+  for(let i=0;i<=28;i++){const a=Math.PI+(i/28)*Math.PI;arc.push([1.15*Math.cos(a),0,end*4.15+1.15*Math.sin(a)]);}
+  line(arc);
+  const spot=new THREE.Mesh(new THREE.CircleGeometry(.075,16),white);spot.rotation.x=-Math.PI/2;spot.position.set(0,.035,end*4.35);scene.add(spot);
+}
 function box(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
 function cylinder(rt,rb,h,material,x,y,z,segments=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
 // Goals at both ends of the rectangular futsal court.
@@ -148,21 +157,34 @@ function makePlayer(color,x,z,isKeeper=false,shirtNo='9'){
  sleeveStripe.position.set(.31,1.29,.13);g.add(sleeveStripe);
  g.userData={legs,arms,isKeeper};g.position.set(x,0,z);scene.add(g);return g;
 }
-const player=makePlayer(0x176fca,0,4.2,false,'10');
+const player=makePlayer(0x176fca,0,1.05,false,'10');
 const farKeeper=makePlayer(0xe84c4c,0,-5.75,true,'1');
 const nearKeeper=makePlayer(0x25c878,0,5.75,true,'1');
-const opponent=makePlayer(0xf0a52e,2.8,-1.2,false,'7');
+const opponent=makePlayer(0xf0a52e,0,-1.25,false,'7');
+// Full five-a-side visual formations: four supporting outfield players per team.
+const blueTeam=[
+  makePlayer(0x176fca,-7.1,2.2,false,'4'),
+  makePlayer(0x176fca,-3.3,2.8,false,'8'),
+  makePlayer(0x176fca,3.3,2.8,false,'6'),
+  makePlayer(0x176fca,7.1,2.2,false,'11')
+];
+const redTeam=[
+  makePlayer(0xe34c48,-7.1,-2.2,false,'2'),
+  makePlayer(0xe34c48,-3.3,-2.8,false,'5'),
+  makePlayer(0xe34c48,3.3,-2.8,false,'9'),
+  makePlayer(0xe34c48,7.1,-2.2,false,'10')
+];
 const ballCanvas=document.createElement('canvas');ballCanvas.width=512;ballCanvas.height=256;const bctx=ballCanvas.getContext('2d');bctx.fillStyle='#f5f2e8';bctx.fillRect(0,0,512,256);
 for(let i=0;i<14;i++){const x=(i%7)*82-12,y=Math.floor(i/7)*128+12;bctx.fillStyle='#182536';bctx.beginPath();bctx.moveTo(x+24,y);bctx.lineTo(x+52,y+10);bctx.lineTo(x+46,y+42);bctx.lineTo(x+15,y+42);bctx.lineTo(x+7,y+12);bctx.closePath();bctx.fill();bctx.strokeStyle='#bbc2c8';bctx.lineWidth=3;bctx.stroke();}
 const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBColorSpace;
-const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,2.6);ball.castShadow=true;scene.add(ball);
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,32,24),new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));ball.position.set(0,.24,.35);ball.castShadow=true;scene.add(ball);
 
 let score=0, opponentScore=0, playing=false, paused=false, vx=0, vz=0, ballVx=0, ballVz=0, shotCooldown=0, opponentShotCooldown=0, opponentShots=0;
 const scoreEl=document.querySelector('#score'), message=document.querySelector('#message');
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
 function updateScore(){scoreEl.textContent=`${fa(score)} - ${fa(opponentScore)}`;}
 function say(t){message.textContent=t;}
-function resetBall(){ball.position.set(0,.24,2.6);ballVx=0;ballVz=0;player.position.set(0,0,4.2);opponent.position.set(2.8,0,-1.2);farKeeper.position.x=0;nearKeeper.position.x=0;opponentShotCooldown=0.8;}
+function resetBall(){ball.position.set(0,.24,.35);ballVx=0;ballVz=0;player.position.set(0,0,1.05);opponent.position.set(0,0,-1.25);farKeeper.position.x=0;nearKeeper.position.x=0;opponentShotCooldown=0.8;}
 function kick(power, lift=0.08){
   const dx=ball.position.x-player.position.x, dz=ball.position.z-player.position.z;
   if(Math.hypot(dx,dz)>1.65){say('برای ضربه به توپ نزدیک‌تر شو');return;}
@@ -253,16 +275,16 @@ function animate(){
  }
  ball.rotation.x+=ballVz*.08;ball.rotation.z-=ballVx*.08;
  const t=performance.now()*.012;
- for(const actor of [player,opponent,farKeeper,nearKeeper]){
+ for(const actor of [player,opponent,farKeeper,nearKeeper,...blueTeam,...redTeam]){
   const moving=actor===player?Math.hypot(joy.x,joy.y)>.08:(actor===opponent?Math.hypot(ball.position.x-opponent.position.x,ball.position.z-opponent.position.z)>.9:false);
   const swing=moving?Math.sin(t+(actor===opponent?1:0))*.48:0;
   actor.userData.legs[0].rotation.x=swing;actor.userData.legs[1].rotation.x=-swing;
   actor.userData.arms[0].rotation.x=-swing*.55;actor.userData.arms[1].rotation.x=swing*.55;
  }
- // Gentle sideline camera tracking; keep the near-side goalkeeper in frame.
- camera.position.x=THREE.MathUtils.lerp(camera.position.x,17.5+player.position.x*.035,.018);
- camera.position.z=THREE.MathUtils.lerp(camera.position.z,10.5+player.position.z*.025,.018);
- camera.lookAt(0,.15,0);
+ // Very subtle horizontal broadcast-camera follow without losing the full-pitch framing.
+ camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.055,.012);
+ camera.position.z=THREE.MathUtils.lerp(camera.position.z,17.5,.012);
+ camera.lookAt(player.position.x*.035,.1,0);
  for(const fan of crowdGroups)fan.arm.rotation.z=Math.sin(t*.65+fan.phase)*.34-(fan.phase%2?-.3:.3);
  renderer.render(scene,camera);
 }
