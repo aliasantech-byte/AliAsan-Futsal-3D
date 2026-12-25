@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, flutter-hybrid-v1]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build Flutter + Three.js APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -27,51 +27,38 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          packages: platform-tools
+          channel: stable
+          cache: true
 
-      - name: Install dependencies
+      - name: Install game dependencies
         run: npm install
 
-      - name: Build web app
-        run: npm run build
+      - name: Build Three.js game
+        run: npx vite build --base=./
 
-      - name: Add Android platform
-        run: npx cap add android
-
-      - name: Force landscape orientation
+      - name: Create Flutter Android host
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text()
-          content, count = re.subn(
-              r'<activity\b([^>]*)>',
-              lambda m: '<activity' + re.sub(r'\s+android:screenOrientation="[^"]*"', '', m.group(1)) + ' android:screenOrientation="landscape">',
-              content,
-              count=1
-          )
-          if count != 1:
-              raise SystemExit("Could not locate the main Android activity")
-          manifest.write_text(content)
-          PY
+          flutter create --platforms=android --org ir.aliasan --project-name futsal3d "$RUNNER_TEMP/futsal_flutter"
+          cp flutter_app/pubspec.yaml "$RUNNER_TEMP/futsal_flutter/pubspec.yaml"
+          mkdir -p "$RUNNER_TEMP/futsal_flutter/lib" "$RUNNER_TEMP/futsal_flutter/assets/game"
+          cp flutter_app/lib/main.dart "$RUNNER_TEMP/futsal_flutter/lib/main.dart"
+          cp -R dist/. "$RUNNER_TEMP/futsal_flutter/assets/game/"
 
-      - name: Sync Capacitor
-        run: npx cap sync android
+      - name: Resolve Flutter packages
+        working-directory: ${{ runner.temp }}/futsal_flutter
+        run: flutter pub get
 
       - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        working-directory: ${{ runner.temp }}/futsal_flutter
+        run: flutter build apk --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AliAsan-Futsal-3D-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: AliAsan-Futsal-3D-Flutter-Hybrid
+          path: ${{ runner.temp }}/futsal_flutter/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
